@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState, type FormEvent } from "react";
+import NextEventPreview from "@/components/NextEventPreview";
 import { getFirebaseAuth } from "@/lib/firebase-client";
 import type { WishPublication as Publication } from "@/lib/wish-publication";
 
@@ -29,6 +30,7 @@ export default function WishPublication() {
   const [busy, setBusy] = useState(false);
   const [notice, setNotice] = useState("");
   const [reload, setReload] = useState(0);
+  const [previewOpen, setPreviewOpen] = useState(false);
 
   useEffect(() => {
     const controller = new AbortController();
@@ -77,9 +79,16 @@ export default function WishPublication() {
         <button type="submit" className="button primary" disabled={!publication || busy}>게시 일정 저장</button>
         {publication?.schedule && <button type="button" className="button secondary" disabled={busy} onClick={() => void save("unpublish")}>게시 취소</button>}
         {!publication && notice && <button type="button" className="button secondary" onClick={() => setReload(value => value + 1)}>다시 불러오기</button>}
+        <button type="button" className="button secondary" aria-expanded={previewOpen} aria-controls="next-event-preview" onClick={() => setPreviewOpen(open => !open)}>
+          {previewOpen ? "예고 미리보기 닫기" : "다음 이벤트 예고 미리보기"}
+        </button>
         <a className="button secondary" href="/wish-tree" target="_blank" rel="noreferrer">운영 화면 열기 ↗</a>
       </div>
     </form>
+    <div id="next-event-preview" hidden={!previewOpen}>
+      <p>입력한 게시 시작 일시가 미리보기에 바로 반영됩니다. 운영 일정은 저장 버튼을 눌러 적용하세요.</p>
+      <NextEventPreview startsAt={startsAt} adminPreview />
+    </div>
     {notice && <p role="status">{notice}</p>}
   </div>;
 }

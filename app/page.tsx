@@ -1,6 +1,6 @@
 import { bingoPublicationStopped } from "@/lib/bingo-publication";
 import { bingoEvent, readBingoConfig } from "@/lib/bingo-test-server";
-import Link from "next/link";
+import NextEventPreview from "@/components/NextEventPreview";
 import { redirect } from "next/navigation";
 import { getWishPublication } from "@/lib/wish-garden-server";
 import EventApp from "@/components/EventApp";
@@ -41,19 +41,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ p
       const bingo = await bingoEvent("live").get();
       const config = readBingoConfig(bingo.data(), "live");
       if (bingoPublicationStopped(config)) {
-        const startsAt = phase.schedule.startsAt;
-        const date = new Intl.DateTimeFormat("ko-KR", {
-          timeZone: "Asia/Seoul", month: "long", day: "numeric", weekday: "long",
-          hour: "numeric", minute: "2-digit",
-        }).format(new Date(startsAt + ":00+09:00"));
-        return <main className="panel" style={{ margin: "12vh auto 24px", width: "min(620px, 92%)", padding: "clamp(24px, 6vw, 56px)", textAlign: "center" }}>
-          <p>다음 이벤트 예고</p>
-          <h1>2027 소원 나무 정원</h1>
-          <p><strong><time dateTime={startsAt + ":00+09:00"}>{date}</time></strong>에 열려요.</p>
-          <p>새해에 이루고 싶은 소원을 적고, 나만의 소원 나무를 키워 보세요.</p>
-          <p>오늘의 선택 빙고에 함께해 주셔서 감사합니다!</p>
-          <Link href="/?admin=1">관리자</Link>
-        </main>;
+        return <NextEventPreview startsAt={phase.schedule.startsAt} />;
       }
     }
   }
