@@ -1,4 +1,4 @@
-import { canParticipateInBingo } from "@/lib/bingo-publication";
+import { canParticipateInBingo } from "@/lib/bingo-participation-server";
 import { randomBytes, createHash } from "crypto";
 import { NextRequest, NextResponse } from "next/server";
 import { getAdminDb } from "@/lib/firebase-admin";

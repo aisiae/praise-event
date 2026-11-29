@@ -2,7 +2,7 @@ import { randomInt } from "crypto";
 import { getAdminDb } from "@/lib/firebase-admin";
 import { defaultBingoConfig, defaultOperationalBingoConfig, totals, bingoLineReward, updateBingoAnswerCellNote, openBingoAnswerCell, restoreBingoAnswerCells, type BingoConfig, type BingoCell } from "@/lib/bingo-test";
 import { todaySeoul } from "@/lib/utils";
-import { canParticipateInBingo } from "@/lib/bingo-publication";
+import { canParticipateInBingo } from "@/lib/bingo-participation-server";
 export type BingoMode="test"|"live";
 export const bingoEvent=(mode:BingoMode="test")=>getAdminDb().collection(mode==="live"?"bingoEvents":"bingoTestEvents").doc("choice-bingo-2026-11");
 export const bingoParticipants=(mode:BingoMode="test")=>bingoEvent(mode).collection("participants");

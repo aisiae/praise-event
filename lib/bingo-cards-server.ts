@@ -3,7 +3,7 @@ import { bingoCardCount, bingoCardDistribution, type BingoCardGame } from "@/lib
 import { bingoEvent, bingoParticipants, readBingoConfig, type BingoMode } from "@/lib/bingo-test-server";
 import { getAdminDb } from "@/lib/firebase-admin";
 import { todaySeoul } from "@/lib/utils";
-import { canParticipateInBingo } from "@/lib/bingo-publication";
+import { canParticipateInBingo } from "@/lib/bingo-participation-server";
 
 type Deck = {
   points: number[];
