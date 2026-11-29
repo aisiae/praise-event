@@ -69,7 +69,7 @@ export default function WishPublication() {
   return <div className="bingo-share-box">
     <h3>게시 일정</h3>
     <p><strong>{publication ? statusText[publication.state] : "게시 일정 확인 중"}</strong></p>
-    <p>한국시간 기준입니다. 게시 시작 시각부터 종료 시각 전까지 메인 페이지에서 소원 나무 정원이 열립니다. 시작 전에는 현재 이벤트가 계속 표시됩니다.</p>
+    <p>한국시간 기준입니다. 게시 시작 시각부터 종료 시각 전까지 메인 페이지에서 소원 나무 정원이 열립니다. 빙고의 예약 중단 시각부터 정원이 열리기 전까지 메인 페이지에 다음 이벤트 예고가 표시됩니다.</p>
     <form onSubmit={submit}>
       <label>게시 시작 <input type="datetime-local" required value={startsAt} onChange={event => setStartsAt(event.target.value)} /></label>
       <label>게시 종료 <input type="datetime-local" required min={startsAt || undefined} value={endsAt} onChange={event => setEndsAt(event.target.value)} /></label>

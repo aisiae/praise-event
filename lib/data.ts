@@ -1,3 +1,4 @@
+import { bingoPublicationStopped } from "@/lib/bingo-publication";
 import { FieldValue } from "firebase-admin/firestore";
 import { unstable_cache } from "next/cache";
 import { getAdminDb } from "@/lib/firebase-admin";
@@ -20,11 +21,10 @@ export async function getSettings() {
   return settings;
 }
 
-export async function getPublicData() {
-  const adminDb = getAdminDb();
+async function publicData(includeFallback: typeof getOtherPublicData) {
   const bingo = await bingoEvent("live").get();
-  if (bingo.data()?.status === "active") {
-    const config = readBingoConfig(bingo.data(), "live");
+  const config = readBingoConfig(bingo.data(), "live");
+  if (config.status === "active" && !bingoPublicationStopped(config)) {
     return serialize({
       event: { id: bingo.id, type: "bingo", status: "active" },
       settings: { ...defaultSettings, ...config, id: bingo.id, type: "bingo", showResults: false },
@@ -32,6 +32,11 @@ export async function getPublicData() {
       stats: { employeeCount: 0, praiseCount: 0, todayAttendance: 0 },
     });
   }
+  return includeFallback();
+}
+
+async function getOtherPublicData() {
+  const adminDb = getAdminDb();
   const settings = await getActiveEvent();
   if (settings.type === "quiz") await ensureSeptember2026Quizzes(settings.id);
   const praiseQuery = settings.id === LEGACY_EVENT_ID
@@ -94,10 +99,13 @@ export async function getPublicData() {
 
 // Public data contains several full-collection queries. Share the result between
 // visitors for a short window so a traffic spike does not exhaust Firestore reads.
-export const getCachedPublicData = unstable_cache(getPublicData, ["public-event-data"], {
+const getCachedOtherPublicData = unstable_cache(getOtherPublicData, ["public-event-fallback"], {
   revalidate: 30,
   tags: ["public-event-data"],
 });
+
+export const getPublicData = () => publicData(getOtherPublicData);
+export const getCachedPublicData = () => publicData(getCachedOtherPublicData);
 
 export async function logAdmin(action: string, target = "", detail = "") {
   const adminDb = getAdminDb();

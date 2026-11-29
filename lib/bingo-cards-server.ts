@@ -2,7 +2,8 @@ import { randomInt } from "node:crypto";
 import { bingoCardCount, bingoCardDistribution, type BingoCardGame } from "@/lib/bingo-cards";
 import { bingoEvent, bingoParticipants, readBingoConfig, type BingoMode } from "@/lib/bingo-test-server";
 import { getAdminDb } from "@/lib/firebase-admin";
-import { isEventOpen, todaySeoul } from "@/lib/utils";
+import { todaySeoul } from "@/lib/utils";
+import { canParticipateInBingo } from "@/lib/bingo-publication";
 
 type Deck = {
   points: number[];
@@ -50,7 +51,7 @@ export async function flipBingoCard(employeeId: string, date: unknown, index: un
     ]);
     if (!participantSnap.exists) throw new Error("직원 로그인이 필요합니다.");
     const config = readBingoConfig(settings.data(), mode);
-    if ((mode === "live" && (config.status !== "active" || !config.startDate || !config.endDate)) || !isEventOpen(config)) {
+    if (!canParticipateInBingo(config, mode)) {
       throw new Error("현재 이벤트 참여 기간이 아닙니다.");
     }
 

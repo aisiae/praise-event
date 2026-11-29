@@ -1,7 +1,7 @@
 export type WishSchedule = { startsAt: string; endsAt: string };
 export type WishPublication = { schedule: WishSchedule | null; state: "draft" | "scheduled" | "open" | "ended" };
 
-function seoulTime(value: unknown) {
+export function seoulTime(value: unknown) {
   if (typeof value !== "string" || !/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/.test(value)) return NaN;
   const time = Date.parse(value + ":00+09:00");
   if (!Number.isFinite(time)) return NaN;
