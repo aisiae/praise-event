@@ -101,6 +101,10 @@ function showNearby(slot) {
     nearButton.className = 'action ' + (action?.color ?? 'quiet');
 }
 
+function canPreviewGrowth() {
+    return adminTestAllowed && mode === 'admin-test' && !overviewRequested;
+}
+
 function syncView() {
     const own = treeAt(garden.mine?.slot);
     const shownGrowth = preview ? maximum : growthOf(own);
@@ -119,7 +123,7 @@ function syncView() {
     byId('find-target').hidden = overviewRequested || !targets.length || preview;
     byId('open-admin-test').hidden = !adminTestAllowed || mode === 'admin-test';
     byId('find-target').textContent = mode === 'live' ? '🎁 오늘 장식할 나무 찾기' : '🎁 장식 체험하기';
-    maxPreview.hidden = overviewRequested;
+    maxPreview.hidden = !canPreviewGrowth();
     maxPreview.textContent = preview ? '최대 성장 미리보기 닫기' : '23일 성장·장식 미리보기';
     maxPreview.setAttribute('aria-pressed', String(preview));
 
@@ -520,7 +524,7 @@ if (village) {
         pick(slot);
     });
     maxPreview.addEventListener('click', () => {
-        if (busy) return;
+        if (busy || !canPreviewGrowth()) return;
         preview = !preview;
         syncView();
         if (preview) {
