@@ -155,7 +155,7 @@ function syncView() {
         ? [...garden.trees.filter(tree => tree.slot !== previewSlot), { slot: previewSlot, ownWater: maximum, friendWater: previewOrnamentCount }]
         : garden.trees;
     village.updateTrees(trees, garden.mine, preview ? [] : targets);
-    village.updateGift(!preview && gift?.openedPoints === null ? gift.date : null);
+    village.updateGift(!preview && gift?.openedPoints === null ? gift.date : null, gift?.offset);
     showNearby(nearby);
     if (detailDialog.open) renderDetail();
 }

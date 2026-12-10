@@ -34,6 +34,9 @@ async function garden(mode: WishMode, { id, name }: { id: string; name: string }
       throw new Error("현재 소원 나무 정원 운영 기간이 아니에요.");
     }
     const plots = (board.data()?.plots ?? []) as Plot[];
+    const giftRecipients = (board.data()?.giftRecipients ?? []) as string[];
+    const existingGiftOffset = giftRecipients.indexOf(id);
+    const giftOffset = existingGiftOffset < 0 ? giftRecipients.length : existingGiftOffset;
     let own = plots.find(plot => plot.owner === id);
     const date = todaySeoul();
     const resetVersion = board.data()?.resetVersion ?? "";
@@ -81,7 +84,12 @@ async function garden(mode: WishMode, { id, name }: { id: string; name: string }
         else visit.unplantedGiftPoints = (visit.unplantedGiftPoints ?? 0) + visit.giftPoints;
       }
     }
-    if (action && own) tx.set(root, { plots }, { merge: true });
+    if ((action && own) || existingGiftOffset < 0) {
+      tx.set(root, {
+        ...(action && own && { plots }),
+        ...(existingGiftOffset < 0 && { giftRecipients: [...giftRecipients, id] }),
+      }, { merge: true });
+    }
     if (action || (own && JSON.stringify(old) !== JSON.stringify(visit))) tx.set(visitRef, visit);
     return {
       signedIn: true,
@@ -93,7 +101,7 @@ async function garden(mode: WishMode, { id, name }: { id: string; name: string }
       mine: own ? { slot: own.slot, wish: own.wish } : null,
       targets: visit.targets,
       watered: visit.watered,
-      gift: { date, openedPoints: visit.giftPoints ?? null },
+      gift: { date, offset: giftOffset, openedPoints: visit.giftPoints ?? null },
     };
   });
 }
