@@ -6,8 +6,12 @@ const previewOrnamentCount = 850;
 const adminTestRequested = new URLSearchParams(window.location.search).has('admin-test');
 const overviewRequested = new URLSearchParams(window.location.search).has('overview');
 let adminTestAllowed = false;
-const api = new URLSearchParams(window.location.search).has('live')
-    ? '/api/wish-tree-test?mode=live' : '/api/wish-tree-test';
+const liveGarden = new URLSearchParams(window.location.search).has('live');
+const api = liveGarden ? '/api/wish-tree-test?mode=live' : '/api/wish-tree-test';
+const giftAction = { action: 'open-gift', label: '🎁 선물 상자 열기', color: 'amber' };
+const seoulDate = new Intl.DateTimeFormat('en-CA', {
+    timeZone: 'Asia/Seoul', year: 'numeric', month: '2-digit', day: '2-digit'
+});
 const byId = id => document.getElementById(id);
 const entry = byId('entry');
 const plantDialog = byId('modal-plant');
@@ -18,6 +22,7 @@ const editedWish = byId('edited-wish');
 const celebration = byId('celebration');
 const growthCells = byId('growth-cells');
 const nearButton = byId('near-action');
+const giftStatus = byId('gift-status');
 const maxPreview = byId('max-preview');
 const sampleTrees = [17, 10, 22, 6, 2].map((ownWater, slot) => ({ slot, ownWater, friendWater: [7, 5, 11, 3, 2][slot] }));
 const empty = () => ({ trees: [], mine: null, targets: [], watered: [] });
@@ -89,9 +94,9 @@ function renderActionLabel(button, action) {
     button.append(key);
 }
 
-function showNearby(slot) {
+function showNearby(slot, nearGift = village.isNearGift()) {
     nearby = slot;
-    const action = slot < 0 || !canPlay || preview ? null : actionFor(slot);
+    const action = !canPlay || preview ? null : nearGift ? giftAction : slot < 0 ? null : actionFor(slot);
     const label = action?.label ?? '';
     if (label === lastActionLabel) return;
     lastActionLabel = label;
@@ -105,6 +110,12 @@ function canPreviewGrowth() {
     return adminTestAllowed && mode === 'admin-test' && !overviewRequested;
 }
 
+function adminGift() {
+    const date = seoulDate.format(new Date());
+    const points = Number(sessionStorage.getItem('wish-garden-demo-gift:' + date));
+    return { date, openedPoints: points >= 1 && points <= 5 ? points : null };
+}
+
 function syncView() {
     const own = treeAt(garden.mine?.slot);
     const shownGrowth = preview ? maximum : growthOf(own);
@@ -114,7 +125,13 @@ function syncView() {
     byId('my-tree-status').textContent = own ? (growthOf(own) === maximum ? '성장 완료' : growthOf(own) + '단 성장') : '심기 가능';
     byId('ornament-count').textContent = mode === 'live' ? targets.length + ' / ' + ornamentLimit + '회' : '반복 체험';
     byId('growth').hidden = !own && !preview;
-    const points = (own?.ownWater ?? 0) * 3 + (own?.ornamentsGiven ?? 0) + (own?.friendWater ?? 0);
+    const gift = garden.gift;
+    const giftPoints = mode === 'admin-test' ? gift?.openedPoints ?? 0 : own?.giftPoints ?? 0;
+    const points = (own?.ownWater ?? 0) * 3 + (own?.ornamentsGiven ?? 0) + (own?.friendWater ?? 0) + giftPoints;
+    giftStatus.hidden = !gift || !own;
+    if (!giftStatus.hidden) {
+        giftStatus.querySelector('strong').textContent = gift.openedPoints === null ? '정원에서 찾아보세요' : `열기 완료 · +${gift.openedPoints}점`;
+    }
     byId('growth-label').textContent = shownGrowth + ' / ' + maximum + '단' + (own && !preview ? ' · ' + points + '점' : '');
     growthCells.setAttribute('aria-valuenow', String(shownGrowth));
     Array.from(growthCells.children).forEach((cell, index) => cell.classList.toggle('filled', index < shownGrowth));
@@ -132,6 +149,7 @@ function syncView() {
         ? [...garden.trees.filter(tree => tree.slot !== previewSlot), { slot: previewSlot, ownWater: maximum, friendWater: previewOrnamentCount }]
         : garden.trees;
     village.updateTrees(trees, garden.mine, preview ? [] : targets);
+    village.updateGift(own && !preview && gift?.openedPoints === null ? gift.date : null);
     showNearby(nearby);
     if (detailDialog.open) renderDetail();
 }
@@ -170,6 +188,7 @@ function renderOverviewMetrics(list, tree) {
         ['물주기', (tree.ownWater ?? 0) + '회'],
         ['받은 장식', (tree.friendWater ?? 0) + '개'],
         ['준 장식', (tree.ornamentsGiven ?? 0) + '개'],
+        ...(tree.giftPoints === undefined ? [] : [['선물 상자 점수', tree.giftPoints + '점']]),
         ['총점', tree.score + '점'],
     ];
     list.replaceChildren(...metrics.map(([label, value]) => {
@@ -265,6 +284,35 @@ async function run(operation) {
     }
 }
 
+function tryNearbyAction() {
+    if (!canPlay || preview || busy) return;
+    const gift = garden.gift;
+    if (!village.isNearGift() || !gift || gift.openedPoints !== null) {
+        tryAction(nearby);
+        return;
+    }
+    void run(async () => {
+        if (mode === 'admin-test') {
+            const today = adminGift();
+            garden = { ...garden, gift: today };
+            if (gift.date !== today.date) throw new Error('오늘의 선물 상자 위치가 바뀌었어요. 다시 찾아 주세요.');
+            if (today.openedPoints === null) {
+                today.openedPoints = 1 + Math.floor(Math.random() * 5);
+                sessionStorage.setItem('wish-garden-demo-gift:' + today.date, String(today.openedPoints));
+            }
+        } else {
+            try {
+                garden = await send({ action: 'open-gift', date: gift.date });
+            } catch (error) {
+                const latest = await send().catch(() => null);
+                if (latest?.signedIn) garden = latest;
+                throw error;
+            }
+        }
+        toast(`🎁 선물 상자를 열었어요! +${garden.gift.openedPoints}점`);
+    });
+}
+
 function tryAction(slot) {
     if (preview || busy || slot < 0) return;
     const action = actionFor(slot)?.action;
@@ -353,6 +401,7 @@ function startAdminTest() {
         ...empty(),
         trees: [...sampleTrees, { slot: testTreeSlot, ownWater: 0 }],
         mine: { slot: testTreeSlot, wish: '2027년 소원 테스트' },
+        ...(!liveGarden && { gift: adminGift() }),
     };
     preview = false;
     if (entry.open) entry.close();
@@ -401,7 +450,16 @@ if (village) {
         window.parent.postMessage({ type: 'wish-garden-overview-ready' }, window.location.origin);
     }
     setInterval(async () => {
-        if (mode !== 'live' || document.hidden || busy) return;
+        if (document.hidden || busy) return;
+        if (mode === 'admin-test' && !liveGarden) {
+            const gift = adminGift();
+            if (garden.gift?.date !== gift.date || garden.gift?.openedPoints !== gift.openedPoints) {
+                garden = { ...garden, gift };
+                syncView();
+            }
+            return;
+        }
+        if (mode !== 'live') return;
         const atStart = garden;
         try {
             const data = await send();
@@ -512,7 +570,7 @@ if (village) {
             }
         });
     });
-    nearButton.addEventListener('click', () => tryAction(nearby));
+    nearButton.addEventListener('click', tryNearbyAction);
     byId('btn-find-mine').addEventListener('click', () => {
         if (garden.mine) village.focus(garden.mine.slot);
         else toast('눈밭에 있는 빈 화단을 눌러 내 나무를 심어 보세요.');
@@ -539,7 +597,8 @@ if (village) {
         if (event.target instanceof HTMLElement && event.target.matches('input, textarea')) return;
         if (event.code === 'KeyR' && !event.repeat && !event.ctrlKey && !event.metaKey && !event.altKey && (canPlay || (detailDialog.open && editWishForm.hidden))) {
             event.preventDefault();
-            tryAction(detailDialog.open ? selected : nearby);
+            if (detailDialog.open) tryAction(selected);
+            else tryNearbyAction();
         }
         const direction = directions[event.code];
         if (!canPlay || !direction) return;

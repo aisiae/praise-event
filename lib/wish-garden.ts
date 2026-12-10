@@ -1,4 +1,4 @@
-export type Tree = { slot: number; count: number; ownWater?: number; friendWater?: number; ornamentsGiven?: number };
+export type Tree = { slot: number; count: number; ownWater?: number; friendWater?: number; ornamentsGiven?: number; giftPoints?: number };
 export type WishOverviewTree = Tree & { ownerName: string; wish: string; score: number };
 export type Garden = {
   signedIn: boolean;
@@ -7,6 +7,7 @@ export type Garden = {
   mine: { slot: number; wish: string } | null;
   targets: number[];
   watered: number[];
+  gift?: { date: string; openedPoints: number | null };
 };
 
 export const gardenBounds = { left: 48, right: 1432, back: 184, front: 1060 };
@@ -42,6 +43,7 @@ export type WishGardenStatus = {
     tree: (Tree & { wish: string }) | null;
     wateredOwnToday: boolean;
     wateredOthersToday: number;
+    giftOpenedToday?: boolean;
   }[];
 };
 
@@ -58,6 +60,6 @@ export const defaultWishPrizes: WishPrize[] = [
   { name: "3등", amount: 10000, quantity: 10 },
 ];
 
-export function wishScore(tree: Pick<Tree, "ownWater" | "friendWater" | "ornamentsGiven">) {
-  return (tree.ownWater ?? 0) * 3 + (tree.ornamentsGiven ?? 0) + (tree.friendWater ?? 0);
+export function wishScore(tree: Pick<Tree, "ownWater" | "friendWater" | "ornamentsGiven" | "giftPoints">) {
+  return (tree.ownWater ?? 0) * 3 + (tree.ornamentsGiven ?? 0) + (tree.friendWater ?? 0) + (tree.giftPoints ?? 0);
 }
