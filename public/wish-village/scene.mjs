@@ -10,6 +10,12 @@ const plotPositions = [
     [-35, 16], [-25, 18], [-15, 14], [-6, 21], [7, 21], [18, 19], [24, 11], [34, 17],
     [-34, 28], [-25, 33], [-19, 24], [-10, 32], [13, 29], [23, 33], [26, 22], [35, 30],
 ];
+const giftPositions = [
+    [-10, -27], [11, -27], [29, -27], [23, -21], [-4, -18], [-28, -15],
+    [2, -15], [20, -12], [29, -12], [-13, -9], [11, -6], [-25, -3],
+    [5, -3], [23, -3], [-34, 0], [-7, 0], [14, 6], [-1, 9],
+    [8, 15], [29, 18], [-34, 21], [11, 24], [-19, 30], [2, 33],
+];
 
 export function createVillage(container, { onPick, onNear, overview }) {
     const THREE = window.THREE;
@@ -35,6 +41,7 @@ export function createVillage(container, { onPick, onNear, overview }) {
     let cameraAngle;
     let cameraPitch;
     let haloTexture;
+    let giftBox;
 
     const scene = new THREE.Scene();
     scene.background = new THREE.Color(0x060b19);
@@ -1083,6 +1090,47 @@ export function createVillage(container, { onPick, onNear, overview }) {
     const player = createPlayerCharacter();
     scene.add(player);
 
+    function updateGift(date) {
+        if (!date) {
+            if (giftBox) giftBox.visible = false;
+            return;
+        }
+        if (!giftBox) {
+            giftBox = new THREE.Group();
+            const paper = new THREE.MeshStandardMaterial({ color: 0xc41e45, roughness: 0.55 });
+            const ribbon = new THREE.MeshStandardMaterial({ color: 0xffc75e, emissive: 0x8c5100, emissiveIntensity: 0.45 });
+            const parts = [
+                [1.45, 1.04, 1.45, 0.53, paper],
+                [1.58, 0.25, 1.58, 1.11, paper],
+                [0.24, 1.25, 1.60, 0.64, ribbon],
+                [1.60, 1.25, 0.24, 0.64, ribbon],
+            ];
+            for (const [width, height, depth, y, material] of parts) {
+                const mesh = new THREE.Mesh(new THREE.BoxGeometry(width, height, depth), material);
+                mesh.position.y = y;
+                giftBox.add(mesh);
+            }
+            for (const direction of [-1, 1]) {
+                const loop = new THREE.Mesh(new THREE.TorusGeometry(0.24, 0.075, 8, 16), ribbon);
+                loop.position.set(direction * 0.27, 1.46, 0);
+                loop.scale.y = 0.65;
+                loop.rotation.z = direction * 0.35;
+                giftBox.add(loop);
+            }
+            scene.add(giftBox);
+        }
+        const day = Math.floor(Date.parse(date + 'T00:00:00Z') / 86400000);
+        const index = ((day * 7) % giftPositions.length + giftPositions.length) % giftPositions.length;
+        const [x, z] = giftPositions[index];
+        giftBox.position.set(x, 0.03, z);
+        giftBox.visible = true;
+    }
+
+    function isNearGift() {
+        return enabled && giftBox?.visible === true &&
+            Math.hypot(giftBox.position.x - player.position.x, giftBox.position.z - player.position.z) < 2.4;
+    }
+
     function nearbySlot() {
         if (!enabled) return -1;
         let closest = -1;
@@ -1266,7 +1314,7 @@ export function createVillage(container, { onPick, onNear, overview }) {
         }
         snowParticles.geometry.attributes.position.needsUpdate = true;
     
-        onNear(nearbySlot());
+        onNear(nearbySlot(), isNearGift());
         renderer.render(scene, camera);
     }
 
@@ -1286,6 +1334,8 @@ export function createVillage(container, { onPick, onNear, overview }) {
     return {
         capacity: treeSlots.length,
         updateTrees,
+        updateGift,
+        isNearGift,
         setEnabled(value) {
             enabled = value;
             if (!enabled) {
