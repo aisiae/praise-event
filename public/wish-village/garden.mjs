@@ -21,6 +21,8 @@ const overviewList = byId('overview-list');
 const editWishForm = byId('edit-wish-form');
 const editedWish = byId('edited-wish');
 const celebration = byId('celebration');
+const giftCelebration = byId('gift-celebration');
+const dialogs = [entry, plantDialog, detailDialog, celebration, giftCelebration, overviewList];
 const growthCells = byId('growth-cells');
 const nearButton = byId('near-action');
 const giftStatus = byId('gift-status');
@@ -160,7 +162,7 @@ function syncView() {
 }
 
 function setSceneEnabled() {
-    canPlay = ![entry, plantDialog, detailDialog, celebration, overviewList].some(dialog => dialog.open);
+    canPlay = !dialogs.some(dialog => dialog.open);
     village.setEnabled(canPlay);
     showNearby(nearby);
 }
@@ -241,24 +243,31 @@ function renderDetail() {
     button.disabled = !action.action || busy;
 }
 
-function celebrateGrowth(slot) {
-    if (detailDialog.open) detailDialog.close();
-    village.focus(slot);
-    const fireworks = byId('fireworks');
+function launchFireworks(fireworks, origins, delay = 0) {
     fireworks.replaceChildren();
     const colors = ['#facc15', '#fda4af', '#6ee7b7', '#93c5fd', '#f0abfc'];
-    for (let burst = 0; burst < 5; burst++) {
-        const x = [20, 76, 48, 11, 87][burst];
-        const y = [30, 24, 46, 65, 60][burst];
+    origins.forEach(([x, y], burst) => {
         for (let ray = 0; ray < 18; ray++) {
             const particle = document.createElement('span');
             const angle = ray / 18 * Math.PI * 2;
             const distance = 45 + ray % 4 * 20;
-            particle.style.cssText = `left:${x}%;top:${y}%;--x:${Math.cos(angle) * distance}px;--y:${Math.sin(angle) * distance}px;--color:${colors[(burst + ray) % colors.length]};--delay:${burst * .36}s`;
+            particle.style.cssText = `left:${x}%;top:${y}%;--x:${Math.cos(angle) * distance}px;--y:${Math.sin(angle) * distance}px;--color:${colors[(burst + ray) % colors.length]};--delay:${delay + burst * .36}s`;
             fireworks.append(particle);
         }
-    }
+    });
+}
+
+function celebrateGrowth(slot) {
+    if (detailDialog.open) detailDialog.close();
+    village.focus(slot);
+    launchFireworks(byId('fireworks'), [[20, 30], [76, 24], [48, 46], [11, 65], [87, 60]]);
     showDialog(celebration);
+}
+
+function celebrateGift(points) {
+    byId('gift-reward').textContent = `+${points}점`;
+    launchFireworks(byId('gift-fireworks'), [[23, 27], [77, 24], [13, 54], [87, 56], [49, 17]], .37);
+    showDialog(giftCelebration);
 }
 
 async function send(action) {
@@ -314,7 +323,7 @@ function tryNearbyAction() {
                 throw error;
             }
         }
-        toast(`🎁 선물 상자를 열었어요! +${garden.gift.openedPoints}점`);
+        celebrateGift(garden.gift.openedPoints);
     });
 }
 
@@ -526,7 +535,7 @@ if (village) {
         });
     });
 
-    [entry, plantDialog, detailDialog, celebration, overviewList].forEach(dialog => dialog.addEventListener('close', setSceneEnabled));
+    dialogs.forEach(dialog => dialog.addEventListener('close', setSceneEnabled));
     byId('open-overview-list').addEventListener('click', () => showDialog(overviewList));
     detailDialog.addEventListener('close', () => { editWishForm.hidden = true; });
     document.querySelectorAll('[data-close]').forEach(button => {
