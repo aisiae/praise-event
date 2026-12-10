@@ -134,8 +134,7 @@ function syncView() {
     giftStatus.hidden = !gift;
     if (gift) {
         let status = '정원에서 찾아보세요';
-        if (!own) status = '내 나무를 심으면 등장해요';
-        else if (gift.openedPoints !== null) status = `열기 완료 · +${gift.openedPoints}점`;
+        if (gift.openedPoints !== null) status = `열기 완료 · +${gift.openedPoints}점`;
         else if (preview) status = '성장 미리보기를 닫아 주세요';
         giftStatus.querySelector('strong').textContent = status;
     }
@@ -156,7 +155,7 @@ function syncView() {
         ? [...garden.trees.filter(tree => tree.slot !== previewSlot), { slot: previewSlot, ownWater: maximum, friendWater: previewOrnamentCount }]
         : garden.trees;
     village.updateTrees(trees, garden.mine, preview ? [] : targets);
-    village.updateGift(own && !preview && gift?.openedPoints === null ? gift.date : null);
+    village.updateGift(!preview && gift?.openedPoints === null ? gift.date : null);
     showNearby(nearby);
     if (detailDialog.open) renderDetail();
 }

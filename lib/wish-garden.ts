@@ -44,6 +44,7 @@ export type WishGardenStatus = {
     wateredOwnToday: boolean;
     wateredOthersToday: number;
     giftOpenedToday?: boolean;
+    giftPoints: number;
   }[];
 };
 
