@@ -13,7 +13,7 @@ const hash = (token: string) => createHash("sha256").update(token).digest("hex")
 const sessions = (mode: WishMode) => wishGardenRoot(mode).collection("sessions");
 
 type Plot = Tree & { owner: string; wish: string };
-type Visit = { date: string; resetVersion?: string; targets: number[]; watered: number[]; giftPoints?: number };
+type Visit = { date: string; resetVersion?: string; targets: number[]; watered: number[]; giftPoints?: number; unplantedGiftPoints?: number };
 type GardenAction = "plant" | "water" | "decorate" | "edit-wish" | "open-gift";
 
 async function employeeId(request: NextRequest, mode: WishMode) {
@@ -37,14 +37,19 @@ async function garden(mode: WishMode, { id, name }: { id: string; name: string }
     let own = plots.find(plot => plot.owner === id);
     const date = todaySeoul();
     const resetVersion = board.data()?.resetVersion ?? "";
-    const old = visitDoc.data() as Visit | undefined;
-    const visit: Visit = old?.date === date && (old.resetVersion ?? "") === resetVersion
-      ? old : { date, resetVersion, targets: [], watered: [] };
+    const saved = visitDoc.data() as Visit | undefined;
+    const old = (saved?.resetVersion ?? "") === resetVersion ? saved : undefined;
+    const visit: Visit = old?.date === date
+      ? old : { date, resetVersion, targets: [], watered: [], unplantedGiftPoints: old?.unplantedGiftPoints ?? 0 };
 
     if (action === "plant") {
       if (own) throw new Error("이미 내 소원나무를 심었어요.");
       if (plots.some(plot => plot.slot === slot)) throw new Error("다른 직원이 먼저 심은 자리예요. 새로고침 후 다른 자리를 골라 주세요.");
       own = { slot: slot!, count: 0, owner: id, wish: wish! };
+      if (visit.unplantedGiftPoints) {
+        own.giftPoints = visit.unplantedGiftPoints;
+        delete visit.unplantedGiftPoints;
+      }
       plots.push(own);
     }
     if (action === "edit-wish") {
@@ -69,26 +74,26 @@ async function garden(mode: WishMode, { id, name }: { id: string; name: string }
       visit.watered.push(plot.slot);
     }
     if (action === "open-gift") {
-      if (!own) throw new Error("먼저 내 소원 나무를 심어 주세요.");
       if (giftDate !== date) throw new Error("오늘의 선물 상자 위치가 바뀌었어요. 다시 찾아 주세요.");
       if (visit.giftPoints === undefined) {
         visit.giftPoints = randomInt(1, 6);
-        own.giftPoints = (own.giftPoints ?? 0) + visit.giftPoints;
+        if (own) own.giftPoints = (own.giftPoints ?? 0) + visit.giftPoints;
+        else visit.unplantedGiftPoints = (visit.unplantedGiftPoints ?? 0) + visit.giftPoints;
       }
     }
-    if (action) tx.set(root, { plots }, { merge: true });
-    if (own && (action || JSON.stringify(old) !== JSON.stringify(visit))) tx.set(visitRef, visit);
+    if (action && own) tx.set(root, { plots }, { merge: true });
+    if (action || (own && JSON.stringify(old) !== JSON.stringify(visit))) tx.set(visitRef, visit);
     return {
       signedIn: true,
       name,
       trees: plots.map(({ slot, count, ownWater = 0, friendWater = 0, ornamentsGiven, giftPoints }) => ({
         slot, count, ownWater, friendWater,
-        ...(slot === own?.slot && { ornamentsGiven: ornamentsGiven ?? 0, ...(mode === "test" && { giftPoints: giftPoints ?? 0 }) }),
+        ...(slot === own?.slot && { ornamentsGiven: ornamentsGiven ?? 0, giftPoints: giftPoints ?? 0 }),
       })),
       mine: own ? { slot: own.slot, wish: own.wish } : null,
       targets: visit.targets,
       watered: visit.watered,
-      ...(mode === "test" && { gift: { date, openedPoints: visit.giftPoints ?? null } }),
+      gift: { date, openedPoints: visit.giftPoints ?? null },
     };
   });
 }
@@ -111,7 +116,7 @@ async function adminStatus(request: NextRequest, mode: WishMode) {
       const names = new Map(people.map(person => [person.id, String(person.data()?.name ?? "")]));
       const trees: WishOverviewTree[] = plots.map(plot => {
         const { slot, count, ownWater = 0, friendWater = 0, ornamentsGiven = 0, giftPoints = 0, owner, wish } = plot;
-        return { slot, count, ownWater, friendWater, ornamentsGiven, ...(mode === "test" && { giftPoints }), wish, ownerName: names.get(owner) || "이름 확인 불가", score: wishScore(plot) };
+        return { slot, count, ownWater, friendWater, ornamentsGiven, giftPoints, wish, ownerName: names.get(owner) || "이름 확인 불가", score: wishScore(plot) };
       });
       return NextResponse.json({ trees }, { headers });
     }
@@ -119,29 +124,31 @@ async function adminStatus(request: NextRequest, mode: WishMode) {
       const [board, employees, visits] = await Promise.all([
         tx.get(root),
         tx.get(db.collection("employees").where("status", "==", "재직")),
-        tx.get(root.collection("visits").where("date", "==", today)),
+        tx.get(root.collection("visits")),
       ]);
       const plots = (board.data()?.plots ?? []) as Plot[];
       const byOwner = new Map(plots.map(plot => [plot.owner, plot]));
       const resetVersion = board.data()?.resetVersion ?? "";
-      const visitsToday = new Map(visits.docs.flatMap(doc => {
+      const byEmployee = new Map(visits.docs.flatMap(doc => {
         const visit = doc.data() as Visit;
         return (visit.resetVersion ?? "") === resetVersion ? [[doc.id, visit] as const] : [];
       }));
       const rows = employees.docs.map(employee => {
         const plot = byOwner.get(employee.id);
-        const visit = visitsToday.get(employee.id);
-        const todaySlots = visit?.watered ?? [];
+        const visit = byEmployee.get(employee.id);
+        const todayVisit = visit?.date === today ? visit : undefined;
+        const todaySlots = todayVisit?.watered ?? [];
         return {
           id: employee.id,
           name: String(employee.data().name ?? ""),
           tree: plot ? {
             slot: plot.slot, count: plot.count, ownWater: plot.ownWater ?? 0, friendWater: plot.friendWater ?? 0,
-            ornamentsGiven: plot.ornamentsGiven ?? 0, ...(mode === "test" && { giftPoints: plot.giftPoints ?? 0 }), wish: plot.wish,
+            ornamentsGiven: plot.ornamentsGiven ?? 0, giftPoints: plot.giftPoints ?? 0, wish: plot.wish,
           } : null,
           wateredOwnToday: !!plot && todaySlots.includes(plot.slot),
           wateredOthersToday: todaySlots.filter(slot => slot !== plot?.slot).length,
-          ...(mode === "test" && { giftOpenedToday: visit?.giftPoints !== undefined }),
+          giftPoints: plot?.giftPoints ?? visit?.unplantedGiftPoints ?? 0,
+          giftOpenedToday: todayVisit?.giftPoints !== undefined,
         };
       }).sort((a, b) => Number(!!b.tree) - Number(!!a.tree) || a.name.localeCompare(b.name, "ko"));
       return { today, capacity: slots.length, occupied: plots.length, rows };
@@ -196,7 +203,6 @@ export async function POST(request: NextRequest) {
     if (!id) throw new Error("직원 로그인이 필요합니다.");
     const { action, slot } = body;
     if (action === "open-gift") {
-      if (mode !== "test") throw new Error("선물 상자는 테스트 정원에서만 열 수 있어요.");
       return NextResponse.json(await garden(mode, id, action, undefined, undefined, body.date));
     }
     const wish = typeof body.wish === "string" ? body.wish.trim() : "";
