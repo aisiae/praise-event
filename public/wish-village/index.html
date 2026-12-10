@@ -80,7 +80,21 @@
             <div><h2 id="celebration-title">소원 나무가 23단까지 자랐어요!</h2><p>정성껏 키운 나무처럼, 2027년의 소원도 꼭 이루어지길 바라요.</p></div>
             <button class="close" data-close aria-label="닫기" type="button">✕</button>
         </div>
-        <div id="fireworks" aria-hidden="true"></div>
+        <div id="fireworks" class="fireworks" aria-hidden="true"></div>
+    </dialog>
+
+    <dialog id="gift-celebration" class="modal" aria-labelledby="gift-title" aria-describedby="gift-reward">
+        <div id="gift-fireworks" class="fireworks" aria-hidden="true"></div>
+        <div class="gift-reveal">
+            <div class="gift-illustration" aria-hidden="true">
+                <div class="gift-glow"></div>
+                <div class="gift-box"></div>
+                <div class="gift-lid"></div>
+            </div>
+            <h2 id="gift-title">선물이 도착했어요!</h2>
+            <p id="gift-reward"></p>
+            <button class="action amber" data-close type="button" autofocus>정원으로 돌아가기</button>
+        </div>
     </dialog>
 
     <dialog id="modal-plant" class="glass-panel modal">
