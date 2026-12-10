@@ -12,6 +12,7 @@ const giftAction = { action: 'open-gift', label: '🎁 선물 상자 열기', co
 const seoulDate = new Intl.DateTimeFormat('en-CA', {
     timeZone: 'Asia/Seoul', year: 'numeric', month: '2-digit', day: '2-digit'
 });
+const demoGiftKey = date => 'wish-garden-demo-gift:' + date;
 const byId = id => document.getElementById(id);
 const entry = byId('entry');
 const plantDialog = byId('modal-plant');
@@ -112,7 +113,7 @@ function canPreviewGrowth() {
 
 function adminGift() {
     const date = seoulDate.format(new Date());
-    const points = Number(sessionStorage.getItem('wish-garden-demo-gift:' + date));
+    const points = Number(sessionStorage.getItem(demoGiftKey(date)));
     return { date, openedPoints: points >= 1 && points <= 5 ? points : null };
 }
 
@@ -128,9 +129,13 @@ function syncView() {
     const gift = garden.gift;
     const giftPoints = mode === 'admin-test' ? gift?.openedPoints ?? 0 : own?.giftPoints ?? 0;
     const points = (own?.ownWater ?? 0) * 3 + (own?.ornamentsGiven ?? 0) + (own?.friendWater ?? 0) + giftPoints;
-    giftStatus.hidden = !gift || !own;
-    if (!giftStatus.hidden) {
-        giftStatus.querySelector('strong').textContent = gift.openedPoints === null ? '정원에서 찾아보세요' : `열기 완료 · +${gift.openedPoints}점`;
+    giftStatus.hidden = !gift;
+    if (gift) {
+        let status = '정원에서 찾아보세요';
+        if (!own) status = '내 나무를 심으면 등장해요';
+        else if (gift.openedPoints !== null) status = `열기 완료 · +${gift.openedPoints}점`;
+        else if (preview) status = '성장 미리보기를 닫아 주세요';
+        giftStatus.querySelector('strong').textContent = status;
     }
     byId('growth-label').textContent = shownGrowth + ' / ' + maximum + '단' + (own && !preview ? ' · ' + points + '점' : '');
     growthCells.setAttribute('aria-valuenow', String(shownGrowth));
@@ -298,7 +303,7 @@ function tryNearbyAction() {
             if (gift.date !== today.date) throw new Error('오늘의 선물 상자 위치가 바뀌었어요. 다시 찾아 주세요.');
             if (today.openedPoints === null) {
                 today.openedPoints = 1 + Math.floor(Math.random() * 5);
-                sessionStorage.setItem('wish-garden-demo-gift:' + today.date, String(today.openedPoints));
+                sessionStorage.setItem(demoGiftKey(today.date), String(today.openedPoints));
             }
         } else {
             try {
@@ -478,7 +483,9 @@ if (village) {
     }, 8000);
 
     byId('leave').addEventListener('click', () => {
+        if (busy) return;
         if (mode === 'admin-test') {
+            if (!liveGarden) sessionStorage.removeItem(demoGiftKey(seoulDate.format(new Date())));
             startAdminTest();
         } else if (mode === 'live') {
             void run(async () => {
