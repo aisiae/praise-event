@@ -7,7 +7,7 @@ export type Garden = {
   mine: { slot: number; wish: string } | null;
   targets: number[];
   watered: number[];
-  gift?: { date: string; openedPoints: number | null };
+  gift?: { date: string; offset: number; openedPoints: number | null };
 };
 
 export const gardenBounds = { left: 48, right: 1432, back: 184, front: 1060 };

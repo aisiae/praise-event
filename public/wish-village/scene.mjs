@@ -15,7 +15,19 @@ const giftPositions = [
     [2, -15], [20, -12], [29, -12], [-13, -9], [11, -6], [-25, -3],
     [5, -3], [23, -3], [-34, 0], [-7, 0], [14, 6], [-1, 9],
     [8, 15], [29, 18], [-34, 21], [11, 24], [-19, 30], [2, 33],
+    [-19, 13], [33, 33], [35, 3], [-23, -27], [-31, 33], [-9, 23],
+    [19, 33], [-29, 9], [19, 15], [25, 7], [1, 23], [1, -27],
+    [-15, -19], [35, -19], [-25, 23], [-35, -9], [-11, 9], [-17, 1],
+    [25, 27], [35, 25], [15, -19], [-21, -11], [11, 33], [35, 13],
+    [-35, -17], [9, -13], [-5, 31], [-23, 5], [-15, 19],
 ];
+
+export function giftPositionFor(date, offset) {
+    const day = Math.floor(Date.parse(date + 'T00:00:00Z') / 86400000);
+    // Co-prime steps keep each day's assigned positions distinct and rotate all 53 spots.
+    const index = (day * 17 + offset * 19) % giftPositions.length;
+    return giftPositions[(index + giftPositions.length) % giftPositions.length];
+}
 
 export function createVillage(container, { onPick, onNear, overview }) {
     const THREE = window.THREE;
@@ -1090,7 +1102,7 @@ export function createVillage(container, { onPick, onNear, overview }) {
     const player = createPlayerCharacter();
     scene.add(player);
 
-    function updateGift(date) {
+    function updateGift(date, offset = 0) {
         if (!date) {
             if (giftBox) giftBox.visible = false;
             return;
@@ -1119,9 +1131,7 @@ export function createVillage(container, { onPick, onNear, overview }) {
             }
             scene.add(giftBox);
         }
-        const day = Math.floor(Date.parse(date + 'T00:00:00Z') / 86400000);
-        const index = ((day * 7) % giftPositions.length + giftPositions.length) % giftPositions.length;
-        const [x, z] = giftPositions[index];
+        const [x, z] = giftPositionFor(date, offset);
         giftBox.position.set(x, 0.03, z);
         giftBox.visible = true;
     }
